@@ -1,0 +1,21 @@
+# Mod downloads (17+ GB) and the user's own archives
+mods/
+
+# Test sandboxes and temporary renders
+.sandbox/
+docs/.tmp*
+
+# Local build output for the optional RPF bridge (the binary is built under LOCALAPPDATA)
+tools/RpfBridge/bin/
+tools/RpfBridge/obj/
+
+# Runtime and editor noise
+*.bak
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Freebuff workspace metadata
+.freebuff/
+.cloud-attachments/

@@ -1,0 +1,102 @@
+{
+  "Updated": "2026-11-30",
+  "Note": "Official author pages only. Download the archive, put it in mods\\, then use Install mods. The launcher never downloads mods itself.",
+  "Items": [
+    {
+      "Key": "SHV",
+      "Group": "Core",
+      "Name": "Script Hook V",
+      "Version": "v3889.0 / 1158.13",
+      "Page": "https://www.dev-c.com/gtav/scripthookv/",
+      "Note": "The ASI loader every other mod needs. Use the Download zip on that page."
+    },
+    {
+      "Key": "SHVDNE",
+      "Group": "Core",
+      "Name": "ScriptHookVDotNet Enhanced",
+      "Version": "3.9.x",
+      "Page": "https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases/latest",
+      "Note": "Needs the Enhanced build. The normal ScriptHookVDotNet closes Enhanced after a few seconds."
+    },
+    {
+      "Key": "NVE",
+      "Group": "Visuals",
+      "Name": "NaturalVision Enhanced",
+      "Version": "Next-Gen Update #3 V2",
+      "Page": "https://www.patreon.com/razedmods",
+      "Note": "Razed Mods' official release page. Current builds are also previewed at downloads.razedmods.com/enhanced."
+    },
+    {
+      "Key": "HUD",
+      "Group": "Visuals",
+      "Name": "GTA VI-Inspired HUD",
+      "Version": "2.8.2 (Enhanced)",
+      "Page": "https://www.nexusmods.com/gta5enhanced/mods/2094",
+      "Note": "Official Enhanced upload. The zip contains the Enhanced .oiv; ignore Legacy and LoadingScreens."
+    },
+    {
+      "Key": "LWE",
+      "Group": "Visuals",
+      "Name": "Lively World Expansion",
+      "Version": "3.7.2 (Enhanced)",
+      "Page": "https://livelyworldexpansion.com/",
+      "Note": "The Enhanced package is on the LWE Patreon; the site's Installation page covers Enhanced + NVE."
+    },
+    {
+      "Key": "NGE",
+      "Group": "Visuals",
+      "Name": "NextGen Euphoria",
+      "Version": "1.3",
+      "Page": "https://www.nexusmods.com/gta5enhanced/mods/1",
+      "Note": "The .rar contains physicstasks.ymt and works with NVE; the manager unpacks it for you."
+    },
+    {
+      "Key": "MENYOO",
+      "Group": "Extras",
+      "Name": "Menyoo",
+      "Version": "2.4.4 (Enhanced & Legacy)",
+      "Page": "https://www.gta5-mods.com/scripts/menyoo-2-0",
+      "Note": "Trainer and vehicle spawner. F8 opens the menu in game."
+    },
+    {
+      "Key": "XTREME",
+      "Group": "Extras",
+      "Name": "XtremeTool",
+      "Version": "1.2 (Enhanced)",
+      "Page": "https://www.gta5-mods.com/misc/xtremetool-enhanced",
+      "Note": "Raises engine heap and stream limits for large crowds and traffic."
+    },
+    {
+      "Key": "RESHADE",
+      "Group": "Tools",
+      "Name": "ReShade",
+      "Version": "6.7+",
+      "Page": "https://reshade.me/",
+      "Note": "Install it for GTA V Enhanced, then the manager tracks it and installs NVE's shaders."
+    },
+    {
+      "Key": "SEVENZIP",
+      "Group": "Tools",
+      "Name": "7-Zip",
+      "Version": "latest",
+      "Page": "https://7-zip.org/",
+      "Note": "Only needed to open .7z and .rar downloads such as NextGen Euphoria."
+    },
+    {
+      "Key": "OPENRPF",
+      "Group": "Tools",
+      "Name": "OpenRPF (optional loader)",
+      "Version": "latest",
+      "Page": "https://www.gta5-mods.com/tools/openrpf-openiv-asi-for-gta-v-enhanced",
+      "Note": "Alternative to NVE's onigiri loader. Never use it next to NVE: NVE exits at startup."
+    },
+    {
+      "Key": "OIVINSTALLER",
+      "Group": "Tools",
+      "Name": "OIV Package Installer (optional)",
+      "Version": "CodeWalker",
+      "Page": "https://www.gta5-mods.com/tools/oiv-package-installer",
+      "Note": "Only for OpenRPF mode. With NVE the manager reads assembly.xml itself, so no OIV tool is needed."
+    }
+  ]
+}
