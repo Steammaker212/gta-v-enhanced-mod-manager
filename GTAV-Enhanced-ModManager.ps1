@@ -2140,10 +2140,13 @@ function Test-Install {
     if ($shvMissing.Count) { $rows.Add((New-CheckRow 'Script Hook V' 'ERR' ('missing: ' + ($shvMissing -join ', ')))) }
     else { $rows.Add((New-CheckRow 'Script Hook V' 'OK' "ScriptHookV.dll + xinput1_4.dll ($shvOn/2 active)")) }
 
-    if (Test-Path -LiteralPath (InGame 'args.txt')) {
+    $argsState = Get-FileState 'args.txt'
+    if ($argsState -eq 'ON') {
         $argsText = [IO.File]::ReadAllText((InGame 'args.txt'))
         if ($argsText -match '(?i)-nobattleye') { $rows.Add((New-CheckRow 'Story Mode launch args' 'OK' 'args.txt contains -nobattleye')) }
         else { $rows.Add((New-CheckRow 'Story Mode launch args' 'WARN' 'args.txt has no -nobattleye (the game may refuse mods)')) }
+    } elseif ($argsState -eq 'OFF') {
+        $rows.Add((New-CheckRow 'Story Mode launch args' 'OK' 'args.txt is off with Script Hook V'))
     } else {
         $rows.Add((New-CheckRow 'Story Mode launch args' 'WARN' 'args.txt is missing'))
     }
@@ -2169,11 +2172,15 @@ function Test-Install {
         $rows.Add((New-CheckRow 'NaturalVision Enhanced' 'ERR' 'onigiri loader not installed'))
     } else {
         $bad = @()
-        foreach ($rel in @('NVE.asi', 'onigiri.asi', 'onigiri\common\data\dlclist.xml')) {
-            if (-not (Test-Path -LiteralPath (InGame $rel))) { $bad += $rel }
+        foreach ($rel in @('NVE.asi', 'onigiri.asi')) {
+            if ((Get-FileState $rel) -eq 'missing') { $bad += $rel }
         }
+        if (-not (Test-Path -LiteralPath (InGame 'onigiri\common\data\dlclist.xml'))) { $bad += 'onigiri\common\data\dlclist.xml' }
         if ($bad.Count) { $rows.Add((New-CheckRow 'NaturalVision Enhanced' 'ERR' ('missing: ' + ($bad -join ', ')))) }
-        else { $rows.Add((New-CheckRow 'NaturalVision Enhanced' 'OK' 'onigiri loader + dlclist.xml present')) }
+        else {
+            $loader = if ((Get-FileState 'NVE.asi') -eq 'ON' -or (Get-FileState 'onigiri.asi') -eq 'ON') { 'ON' } else { 'OFF' }
+            $rows.Add((New-CheckRow 'NaturalVision Enhanced' 'OK' "onigiri loader + dlclist.xml present ($loader)"))
+        }
     }
 
     # GTA VI-Inspired HUD
@@ -2181,9 +2188,9 @@ function Test-Install {
         $rows.Add((New-CheckRow 'GTA VI-Inspired HUD' 'WARN' 'not installed'))
     } else {
         $packOk = Test-Path -LiteralPath (Join-Path $setup.Dlc 'vihud\dlc.rpf')
-        $scriptOk = Test-Path -LiteralPath (InGame 'scripts\GTA6Hud.dll')
-        if ($packOk -and $scriptOk) { $rows.Add((New-CheckRow 'GTA VI-Inspired HUD' 'OK' 'vihud pack + scripts\GTA6Hud.dll')) }
-        else { $rows.Add((New-CheckRow 'GTA VI-Inspired HUD' 'ERR' ("vihud pack: $(if ($packOk) {'yes'} else {'no'}); GTA6Hud.dll: $(if ($scriptOk) {'yes'} else {'no'})"))) }
+        $scriptState = Get-FileState 'scripts\GTA6Hud.dll'
+        if ($packOk -and $scriptState -ne 'missing') { $rows.Add((New-CheckRow 'GTA VI-Inspired HUD' 'OK' "vihud pack + scripts\GTA6Hud.dll ($scriptState)")) }
+        else { $rows.Add((New-CheckRow 'GTA VI-Inspired HUD' 'ERR' ("vihud pack: $(if ($packOk) {'yes'} else {'no'}); GTA6Hud.dll: $(if ($scriptState -eq 'missing') {'no'} else {$scriptState})"))) }
     }
 
     # Lively World Expansion
@@ -2197,12 +2204,14 @@ function Test-Install {
         $listText = ''
         if ($setup.DlcList -and (Test-Path -LiteralPath $setup.DlcList)) { $listText = [IO.File]::ReadAllText($setup.DlcList) }
         $unlisted = @($packs | Where-Object { $listText -notmatch [regex]::Escape("/$($_.Name)/") })
-        if ($unlisted.Count) {
-            $rows.Add((New-CheckRow 'Lively World Expansion' 'ERR' ('not in dlclist.xml: ' + (($unlisted | ForEach-Object Name) -join ', '))))
-        } else {
+        if ($unlisted.Count -eq 0) {
             $densityText = 'density not recorded'
             if ($lweComp.Density) { $densityText = "$($lweComp.Density) density" }
             $rows.Add((New-CheckRow 'Lively World Expansion' 'OK' "$densityText - $($packs.Count) packs listed"))
+        } elseif ($setup.DlcList -and $unlisted.Count -eq $packs.Count) {
+            $rows.Add((New-CheckRow 'Lively World Expansion' 'OK' "$($packs.Count) packs on disk, switched OFF (no dlclist.xml lines)"))
+        } else {
+            $rows.Add((New-CheckRow 'Lively World Expansion' 'ERR' ('not in dlclist.xml: ' + (($unlisted | ForEach-Object Name) -join ', '))))
         }
     }
 

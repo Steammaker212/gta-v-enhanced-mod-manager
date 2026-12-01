@@ -13,6 +13,8 @@
   counts only while its lines are in `dlclist.xml`. `-PrepareOnline` also reports, and refuses to finish, if a
   line-only mod is still registered.
 - The all-off status pill says **ONLINE READY** instead of the misleading STORY READY.
+- `-Verify` reports a deliberately disabled setup correctly: NVE, the HUD, LWE and `args.txt` now show as OFF instead
+  of as missing/blocking. It exits `0` when every mod is off and every file is safely parked as `.off`.
 
 ### Changed
 
