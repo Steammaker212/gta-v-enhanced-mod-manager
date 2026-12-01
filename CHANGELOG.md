@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.2 — 2026-12-01
+
+### Added
+
+- **Click a mod's ON/OFF badge** in the window to switch just that mod. The same action is available as
+  `-Toggle <key>` (`HUD`, `LWE`, `NVE`, `MENYOO`, ...), with a tooltip that says what the click will do.
+
+### Fixed
+
+- HUD and LWE no longer appear ON after Online. The window now uses the same live rule as the manager: a pack folder
+  counts only while its lines are in `dlclist.xml`. `-PrepareOnline` also reports, and refuses to finish, if a
+  line-only mod is still registered.
+- The all-off status pill says **ONLINE READY** instead of the misleading STORY READY.
+
+### Changed
+
+- One catalog now drives both the overview and the install picker, so the names and order cannot drift.
+- LWE's two density-install branches share `Install-LweOivPacks`; the window, console menu and `-Toggle` share
+  `Switch-Comp`.
+- The fresh NVE install was exercised in an isolated sandbox: 6.4 GB copied, staging removed, then HUD and LWE
+  installed on top and Online/restore plus single-mod toggles verified.
+
 ## 3.1 — 2026-11-30
 
 ### Added

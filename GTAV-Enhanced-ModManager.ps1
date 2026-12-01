@@ -1,6 +1,6 @@
 #Requires -Version 5.1
 <#
-  GTAV-Enhanced-ModManager.ps1  (v3)
+  GTAV-Enhanced-ModManager.ps1  (v3.2)
 
   Mod manager + launcher for GTA V Enhanced (GTA5_Enhanced.exe only).
 
@@ -31,6 +31,7 @@
     ... -Verify                file-by-file install check (exit 1 when something is broken)
     ... -Links                 list the authors' download pages
     ... -Install all           install every download in mods\ in the tested order
+    ... -Toggle <key>          turn one mod ON/OFF (HUD, LWE, NVE, MENYOO, ...)
     ... -GamePath "<folder>"   override the game folder
 #>
 [CmdletBinding()]
@@ -44,6 +45,7 @@ param(
     [string]$Source,
     [ValidateSet('high', 'medium', 'low')]
     [string]$Density,
+    [string]$Toggle,
     [switch]$Clean,
     [switch]$Restore,
     [switch]$PrepareOnline,
@@ -717,6 +719,19 @@ function Set-AllEnabled {
     }
 }
 
+# One path for the window's badge, the console menu and -Toggle.
+function Switch-Comp([string]$Key) {
+    $comp = Get-Comp $Key
+    if (-not $comp) { Say WARN "$Key is not installed."; return $false }
+    if (Test-GameRunning) { Say WARN 'Close GTA V first.'; return $false }
+    $want = -not (Test-PluginLive $comp)
+    Set-CompEnabled $Key $want
+    $now = Get-Comp $Key
+    $ok = ($now -and ((Test-PluginLive $now) -eq $want))
+    if (-not $ok) { Say ERR "Could not switch $(Get-CompLabel $Key)." }
+    $ok
+}
+
 function Show-Status {
     $setup = Get-Setup
     $mode = if ($setup.Nve) { "NVE / onigiri (packs: onigiri\dlcpacks)" } else { 'OpenRPF (packs: mods\update\x64\dlcpacks)' }
@@ -764,6 +779,17 @@ function Test-PluginLive($Comp) {
         return [bool]$Comp.Enabled
     }
     $false
+}
+
+# Components that are still enabled by their dlclist lines (HUD, LWE). A pack
+# folder on disk does not count: Online leaves the packs in place.
+function Get-StillEnabled {
+    $names = @()
+    foreach ($key in @(Get-ComponentsTable)) {
+        $comp = Get-Comp $key
+        if ($comp -and $comp.ToggleLines -and (Test-PluginLive $comp)) { $names += (Get-CompLabel $key) }
+    }
+    @($names)
 }
 
 function Get-ComponentsTable {
@@ -1783,6 +1809,19 @@ function Get-LweOptions([string]$Root) {
     @($options)
 }
 
+# Installs every .oiv in one LWE density folder and returns its pack names.
+function Install-LweOivPacks([string]$Path, $Setup) {
+    $packs = @()
+    $oivs = @(Get-ChildItem -LiteralPath $Path -Filter '*.oiv' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    if (-not $oivs.Count) { Say ERR "No .oiv files in $Path."; return @() }
+    foreach ($oiv in $oivs) {
+        $result = Install-OivDirect $oiv.FullName $Setup.Dlc
+        if (-not @($result.Packs).Count) { Say ERR "$($oiv.Name) has no DLC pack inside (assembly.xml)." }
+        $packs += @($result.Packs)
+    }
+    @($packs)
+}
+
 function Install-Lwe {
     $setup = Get-Setup
     if (Test-GameRunning) { Say WARN 'Close GTA V first.'; return }
@@ -1874,13 +1913,8 @@ function Install-Lwe {
             Say WARN "Removing the other density: $($pack.Name)"
             Move-ToQuarantine $pack.Path
         }
-        $oivs = @(Get-ChildItem -LiteralPath $choice.Path -Filter '*.oiv' -File -ErrorAction SilentlyContinue | Sort-Object Name)
-        if (-not $oivs.Count) { Say ERR "No .oiv files in $($choice.Path)."; return }
-        foreach ($oiv in $oivs) {
-            $result = Install-OivDirect $oiv.FullName $setup.Dlc
-            if (-not @($result.Packs).Count) { Say ERR "$($oiv.Name) has no DLC pack inside (assembly.xml)." }
-            $newPacks += @($result.Packs)
-        }
+        $newPacks = @(Install-LweOivPacks $choice.Path $setup)
+        if (-not $newPacks.Count) { return }
         Say OK ("Installed the $densityName packs: " + (($newPacks | Select-Object -Unique) -join ', '))
         Say INFO "LWE's own NVE package is the officially supported variant; this .oiv build is the same packs through onigiri."
     } else {
@@ -1892,13 +1926,8 @@ function Install-Lwe {
             Say WARN "Removing the other density: $($pack.Name)"
             Move-ToQuarantine $pack.Path
         }
-        $oivs = @(Get-ChildItem -LiteralPath $choice.Path -Filter '*.oiv' -File -ErrorAction SilentlyContinue | Sort-Object Name)
-        if (-not $oivs.Count) { Say ERR "No .oiv files in $($choice.Path)."; return }
-        foreach ($oiv in $oivs) {
-            $result = Install-OivDirect $oiv.FullName $setup.Dlc
-            if (-not @($result.Packs).Count) { Say ERR "$($oiv.Name) has no DLC pack inside (assembly.xml)." }
-            $newPacks += @($result.Packs)
-        }
+        $newPacks = @(Install-LweOivPacks $choice.Path $setup)
+        if (-not $newPacks.Count) { return }
         Say OK ("Installed the $densityName packs: " + (($newPacks | Select-Object -Unique) -join ', '))
         Say INFO 'OpenRPF mode: packs are in mods\update\x64\dlcpacks; their dlclist lines are added next.'
     }
@@ -2747,6 +2776,12 @@ function Start-OnlineMode {
     if (Test-GameRunning) { Say WARN 'GTA V is already running.'; return }
     Say STEP 'Turning every mod OFF (Online-safe)...'
     Set-AllEnabled $false -Transient
+    $still = @(Get-StillEnabled)
+    if ($still.Count) {
+        Say ERR ('These are still enabled: ' + ($still -join ', '))
+        Say INFO 'Check write access to dlclist.xml, then try again.'
+        return
+    }
     $left = @(Get-Leftovers)
     if ($left.Count) {
         Say WARN ('Mod files still in the game folder: ' + ($left -join ', '))
@@ -2898,9 +2933,7 @@ function Show-ToggleMenu {
         if ($answer -match '^(?i)d$') { Delete-Profile; continue }
         $n = 0
         if ([int]::TryParse($answer, [ref]$n) -and $n -ge 1 -and $n -le $keys.Count) {
-            $key = $keys[$n - 1]
-            $comp = Get-Comp $key
-            Set-CompEnabled $key (-not (Test-PluginLive $comp))
+            [void](Switch-Comp $keys[$n - 1])
         }
     }
 }
@@ -3073,6 +3106,13 @@ if ($ApplyGraphics) { Apply-QualitySettings | Out-Null; return }
 if ($Verify) { $problems = Test-Install; if ($problems -gt 0) { exit 1 }; return }
 if ($PrepareOnline) {
     Set-AllEnabled $false -Transient
+    Show-Status
+    $still = @(Get-StillEnabled)
+    if ($still.Count) {
+        Say WARN ('These mods are still enabled: ' + ($still -join ', '))
+        Say INFO 'Check write access to dlclist.xml, then try again.'
+        exit 1
+    }
     $left = @(Get-Leftovers)
     if ($left.Count) {
         Say WARN 'GTA Online was not started: these mod files are still active in the game folder:'
@@ -3091,6 +3131,7 @@ if ($Clean) {
     return
 }
 if ($Restore) { Apply-SavedState; Show-Status; return }
+if ($Toggle) { if (Switch-Comp $Toggle) { exit 0 }; exit 1 }
 if ($Status) { Show-Status; return }
 if ($ScanOnly) { Invoke-Scan; Show-Findings; return }
 if ($Fix) { Invoke-Scan; Show-Findings; Invoke-Fixes -All; return }

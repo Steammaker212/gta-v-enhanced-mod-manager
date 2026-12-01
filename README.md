@@ -110,7 +110,7 @@ to NVE. The manager quarantines `OpenIV.asi` and the 2015 Legacy `dinput8.dll`, 
 ## Window
 
 - **Overview** — every tracked mod with its real ON/OFF state, counts, LWE density, and Story/Online buttons.
-  Double-click a mod to open its download page.
+  Click a mod's **ON/OFF badge** to switch just that mod; double-click its row for its download page.
 - **Install mods** — one mod, any archive or extracted folder, LWE density, **Install everything**, **Verify installs**.
 - **Downloads** — the authors' pages with an **Open page** button, plus shortcuts to `mods\`, `MODS.md` and `README.md`.
 - **Graphics** — the profile summary, **Apply quality profile**, **Repair NVE look**.
@@ -136,6 +136,7 @@ Run from this folder with `powershell -NoProfile -ExecutionPolicy Bypass -File .
 | `-Clean` | Turn everything off for Online, keeping the saved selection. |
 | `-PrepareOnline` | Turn everything off, then exit `1` if active mod files remain. |
 | `-Restore` | Turn the saved selection back on. |
+| `-Toggle <key>` | Turn one mod ON/OFF (`HUD`, `LWE`, `NVE`, `MENYOO`, ...). |
 | `-ApplyGraphics` | Apply only the quality graphics profile (no shader copy). |
 | `-FixLook` | Install NVE's ReShade shaders and apply the quality profile. |
 | `-Links` | Print the authors' download pages. |
@@ -217,6 +218,8 @@ Menu 2 → **9 Other mod** accepts a `.zip/.7z/.rar` or an extracted folder. It:
 
 - **LWE + NVE**: packs go into `onigiri\dlcpacks` and their lines into NVE's own `dlclist.xml`. Never copy LWE's
   `dlclist.xml` over NVE's.
+- **HUD and LWE read as OFF when their dlclist lines are gone**, even though their packs stay in `onigiri\dlcpacks`.
+  Online removes the lines; the packs are left in place for the one-click Story restore, not deleted.
 - **NextGen Euphoria works with NVE.** Menu 3 toggles either form; menu 4 removes it cleanly.
 - In game: **Settings → Graphics → Screen Type = Windowed Borderless**, **Refresh Rate = your monitor's maximum**,
   language English, and keep **F5/F6/F7** free of trainer keys (the HUD uses them to switch characters).

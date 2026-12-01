@@ -86,6 +86,7 @@ $script:FSmall    = New-Object Drawing.Font('Segoe UI', 8.5)
 $script:FNum      = New-Object Drawing.Font('Segoe UI', 19, [Drawing.FontStyle]::Bold)
 $script:FMono     = New-Object Drawing.Font('Consolas', 8.5)
 $script:FDot      = New-Object Drawing.Font('Segoe UI', 13, [Drawing.FontStyle]::Bold)
+$script:Tip       = New-Object Windows.Forms.ToolTip
 
 # ---------------------------------------------------------------- link catalog
 $script:Links = @()
@@ -100,29 +101,24 @@ function Get-Page([string]$Key) {
 }
 
 # ---------------------------------------------------------------- catalog
+# One catalog for the overview and the install picker, so the two can never
+# drift apart or list the mods in a different order.
 $script:Catalog = @(
-    @{ Key = 'SHV';     Name = 'Script Hook V';                  Detail = 'ScriptHookV.dll + xinput1_4.dll' },
-    @{ Key = 'SHVDNE';  Name = 'ScriptHookVDotNet Enhanced';      Detail = 'the Enhanced .NET script host' },
-    @{ Key = 'MENYOO';  Name = 'Menyoo';                          Detail = 'F8 menu + menyooStuff' },
-    @{ Key = 'XTREME';  Name = 'XtremeTool';                      Detail = 'crowd, heap and stream limits' },
-    @{ Key = 'NVE';     Name = 'NaturalVision Enhanced';          Detail = 'onigiri loader + NVE look' },
-    @{ Key = 'HUD';     Name = 'GTA VI-Inspired HUD';             Detail = 'HUD, 3D minimap, character wheel' },
-    @{ Key = 'LWE';     Name = 'Lively World Expansion';          Detail = 'world density packs' },
-    @{ Key = 'NGE';     Name = 'NextGen Euphoria';                Detail = 'physics overhaul' },
-    @{ Key = 'RESHADE'; Name = 'ReShade';                         Detail = 'NVE preset + RenoDX add-on' }
+    @{ Key = 'SHV';     Install = 'shv';     Name = 'Script Hook V';              Detail = 'ScriptHookV.dll + xinput1_4.dll' },
+    @{ Key = 'SHVDNE';  Install = 'shvdne';  Name = 'ScriptHookVDotNet Enhanced';  Detail = 'the Enhanced .NET script host' },
+    @{ Key = 'MENYOO';  Install = 'menyoo';  Name = 'Menyoo';                      Detail = 'F8 menu + menyooStuff' },
+    @{ Key = 'XTREME';  Install = 'xtreme';  Name = 'XtremeTool';                  Detail = 'crowd, heap and stream limits' },
+    @{ Key = 'NVE';     Install = 'nve';     Name = 'NaturalVision Enhanced';      Detail = 'onigiri loader + NVE look' },
+    @{ Key = 'HUD';     Install = 'hud';     Name = 'GTA VI-Inspired HUD';         Detail = 'HUD, 3D minimap, character wheel' },
+    @{ Key = 'LWE';     Install = 'lwe';     Name = 'Lively World Expansion';      Detail = 'world density packs' },
+    @{ Key = 'NGE';     Install = 'nge';     Name = 'NextGen Euphoria';            Detail = 'physics overhaul' },
+    @{ Key = 'RESHADE'; Install = 'reshade'; Name = 'ReShade';                      Detail = 'NVE preset + RenoDX add-on'; InstallName = 'ReShade (track the installed copy)' }
 )
-
-$script:Installable = @(
-    @{ Key = 'shv';     Name = 'Script Hook V' },
-    @{ Key = 'shvdne';  Name = 'ScriptHookVDotNet Enhanced' },
-    @{ Key = 'menyoo';  Name = 'Menyoo' },
-    @{ Key = 'xtreme';  Name = 'XtremeTool' },
-    @{ Key = 'nve';     Name = 'NaturalVision Enhanced' },
-    @{ Key = 'hud';     Name = 'GTA VI-Inspired HUD' },
-    @{ Key = 'lwe';     Name = 'Lively World Expansion (density below)' },
-    @{ Key = 'nge';     Name = 'NextGen Euphoria' },
-    @{ Key = 'reshade'; Name = 'ReShade (track the installed copy)' }
-)
+$script:Installable = @($script:Catalog | ForEach-Object {
+    $label = $_.Name
+    if ($_.InstallName) { $label = $_.InstallName }
+    @{ Key = $_.Install; Name = $label }
+})
 
 # ---------------------------------------------------------------- small helpers
 function Ensure-Dir([string]$Path) {
@@ -282,14 +278,24 @@ function Get-Comp([string]$Key) {
 }
 
 function Test-Live($Comp) {
+    # Keep this identical to the manager's Test-PluginLive. A pack folder is not
+    # "ON": HUD and LWE load only while their lines are in dlclist.xml, and
+    # Online removes those lines while leaving the big packs on disk.
     if (-not $Comp -or -not $Comp.Enabled) { return $false }
+    if (@($Comp.Files) -contains 'ReShade.asi') {
+        return (Test-Path -LiteralPath (Join-Path $script:Game 'ReShade.asi'))
+    }
     foreach ($rel in @($Comp.Files)) {
         if ($rel -and (Test-Path -LiteralPath (Join-Path $script:Game $rel))) { return $true }
     }
-    if ($Comp.RpfInternal) { return $true }
-    if (@($Comp.Packs).Count -and $Comp.PacksDir) {
+    if ($Comp.RpfInternal -or ($Comp.Rpf -and @($Comp.Packs).Count)) { return [bool]$Comp.Enabled }
+    if (@($Comp.Files).Count -eq 0 -and @($Comp.Packs).Count -and $Comp.DlcList) {
+        $list = Join-Path $script:Game $Comp.DlcList
+        if (-not (Test-Path -LiteralPath $list)) { return $false }
+        $xml = Get-Content -LiteralPath $list -Raw -ErrorAction SilentlyContinue
+        if (-not $xml) { return $false }
         foreach ($pack in @($Comp.Packs)) {
-            if (Test-Path -LiteralPath ([IO.Path]::Combine($script:Game, $Comp.PacksDir, $pack, 'dlc.rpf'))) { return $true }
+            if ($xml -match ('(?i)/' + [regex]::Escape($pack) + '/')) { return $true }
         }
         return $false
     }
@@ -567,7 +573,7 @@ $btnReadme = New-Button 'Open README' 176 34 'ghost'
 $btnReadme.Location = New-Object Drawing.Point(20, 106)
 $btnRefresh = New-Button 'Refresh state' 176 34 'ghost'
 $btnRefresh.Location = New-Object Drawing.Point(20, 146)
-$lblVersion = New-Text 'v3.1  -  reads the manager state' 22 182 180 16 $script:FSmall $script:Pal.Dim
+$lblVersion = New-Text 'v3.2  -  reads the manager state' 22 182 180 16 $script:FSmall $script:Pal.Dim
 $tools.Controls.AddRange(@($lblTools, $btnConsole, $btnGameFolder, $btnReadme, $btnRefresh, $lblVersion))
 $sidebar.Controls.Add($tools)
 
@@ -576,7 +582,7 @@ $body.Controls.Add($sidebar)
 $root.Controls.Add($body, 0, 1)
 
 # ---- Overview
-$ov = New-Section 'Installed mods' 'Live state from the manager. Double-click a mod to open its page.'
+$ov = New-Section 'Installed mods' 'Click the ON/OFF badge to switch a mod; double-click its row for its page.'
 $content.Controls.Add($ov.Panel)
 
 $stats = New-Object Windows.Forms.TableLayoutPanel
@@ -919,9 +925,19 @@ function Update-ModList {
         $badge.Anchor = 'Top,Right'
 
         $url = Get-Page $entry.Key
-        foreach ($control in @($row, $dotLabel, $name, $detail, $badge)) {
+        foreach ($control in @($row, $dotLabel, $name, $detail)) {
             $control.Tag = $url
             $control.Add_DoubleClick($script:OpenTag)
+        }
+        $badge.Tag = $entry.Key
+        $badge.Cursor = [Windows.Forms.Cursors]::Hand
+        $badge.Add_Click($script:ToggleBadge)
+        if ($comp) {
+            $tip = 'Click to turn this mod ON'
+            if ($live) { $tip = 'Click to turn this mod OFF' }
+            $script:Tip.SetToolTip($badge, $tip)
+        } else {
+            $script:Tip.SetToolTip($badge, 'Not installed - use Install mods')
         }
         $row.Controls.AddRange(@($dotLabel, $name, $detail, $badge))
         $flowMods.Controls.Add($row)
@@ -979,7 +995,7 @@ function Refresh-Ui-Core {
         if ($density) { $sub += '  /  LWE ' + $density.Substring(0, 1).ToUpper() + $density.Substring(1) }
         Set-Status 'MODDED' $sub 'good'
     } else {
-        Set-Status 'STORY READY' "$($counts.Total) installed, all off" 'warn'
+        Set-Status 'ONLINE READY' "$($counts.Total) installed, all off" 'warn'
     }
 
     $sizes = Get-LweSizes
@@ -1136,6 +1152,19 @@ $script:OpenTag = {
 $script:OpenTagButton = {
     param($sender, $eventArgs)
     Open-Url ([string]$sender.Tag)
+}
+$script:ToggleBadge = {
+    param($sender, $eventArgs)
+    if ($script:Busy) { return }
+    $key = [string]$sender.Tag
+    $comp = Get-Comp $key
+    if (-not $comp) { return }
+    $entry = @($script:Catalog | Where-Object { $_.Key -eq $key } | Select-Object -First 1)
+    $name = $key
+    if ($entry.Count) { $name = $entry[0].Name }
+    $verb = 'Turning ON'
+    if (Test-Live $comp) { $verb = 'Turning OFF' }
+    Start-ManagerJob @('-Toggle', $key) "$verb $name" $null
 }
 
 $btnNavOverview.Add_Click({ Set-Page 'Overview' })
